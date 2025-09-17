@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-canary-config
+  namespace: default
+data:
+  nginx.conf: |
+    events {}
+
+    http {
+      upstream backend_stable {
+        server stable-service:80;
+      }
+
+      upstream backend_canary {
+        server canary-service:80;
+      }
+
+      # Podział ruchu pomiędzy stable a canary
+      split_clients "${remote_addr}" $backend {
+        90%     stable;
+        10%     canary;
+      }
+
+      server {
+        listen 80;
+
+        location / {
+          proxy_pass http://backend_$backend;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+        }
+      }
+    }
